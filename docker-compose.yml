@@ -1,0 +1,14 @@
+services:
+  eureka-exporter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: eureka-exporter
+    ports:
+      - "9080:9080"
+    environment:
+      - LISTEN_ADDR=:9080
+    volumes:
+      - ./config/config.example.yaml:/config.yaml:ro
+    command: ["--config.file=/config.yaml"]
+    restart: unless-stopped

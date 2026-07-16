@@ -1,0 +1,13 @@
+server:
+  listen_addr: ":9080"
+
+eureka_instances:
+  - name: "dc1"
+    url: "http://eureka.example.com:8761/eureka"
+    poll_interval: 30s
+    timeout: 10s
+
+  - name: "dc2"
+    url: "http://eureka-dc2.example.com:8761/eureka"
+    poll_interval: 15s
+    timeout: 5s

@@ -1,0 +1,24 @@
+# Local runtime config
+config/config.yaml
+
+# Build outputs
+eureka-exporter
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.out
+
+# Go workspace files
+go.work
+go.work.sum
+
+# IDE / editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
