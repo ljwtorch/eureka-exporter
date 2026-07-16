@@ -1,8 +1,6 @@
 services:
   eureka-exporter:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ghcr.io/ljwtorch/eureka-exporter:latest
     container_name: eureka-exporter
     ports:
       - "9080:9080"
