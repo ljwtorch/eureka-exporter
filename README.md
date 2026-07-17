@@ -38,7 +38,7 @@ eureka_instances:
 
 | YAML Path | Env Variable | CLI Flag | Default | Description |
 |---|---|---|---|---|
-| `server.listen_addr` | `LISTEN_ADDR` | `--listen.addr` | `:9080` | HTTP server listen address for `/metrics` and `/health` endpoints |
+| `server.listen_addr` | `LISTEN_ADDR` | `--listen.addr` | `:9080` | HTTP server listen address for `/metrics` and `/health` endpoints. Format: `host:port` — empty host (e.g. `:9080`) listens on all interfaces; use `127.0.0.1:9080` for localhost-only; use `192.168.1.1:9080` for a specific IP |
 | `eureka_instances[0].url` | `EUREKA_URL` | n/a | `http://localhost:8761/eureka` | Eureka server base URL (e.g. `http://eureka.example.com:8761/eureka`) |
 | `eureka_instances[0].poll_interval` | `EUREKA_POLL_INTERVAL` | n/a | `30s` | Interval between Eureka API polls (e.g. `15s`, `1m`, `60s`) |
 | `eureka_instances[0].timeout` | `EUREKA_TIMEOUT` | n/a | `10s` | HTTP request timeout for Eureka API calls |

@@ -36,7 +36,7 @@ eureka_instances:
 
 | YAML 路径 | 环境变量 | CLI 参数 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `server.listen_addr` | `LISTEN_ADDR` | `--listen.addr` | `:9080` | HTTP 服务监听地址，用于暴露 `/metrics` 和 `/health` 端点 |
+| `server.listen_addr` | `LISTEN_ADDR` | `--listen.addr` | `:9080` | HTTP 服务监听地址，用于暴露 `/metrics` 和 `/health` 端点。格式：`host:port` — 空 host（如 `:9080`）监听所有网卡；`127.0.0.1:9080` 仅监听本机；`192.168.1.1:9080` 监听指定 IP |
 | `eureka_instances[0].url` | `EUREKA_URL` | 无 | `http://localhost:8761/eureka` | Eureka 服务端地址（如 `http://eureka.example.com:8761/eureka`） |
 | `eureka_instances[0].poll_interval` | `EUREKA_POLL_INTERVAL` | 无 | `30s` | 轮询 Eureka API 的时间间隔（如 `15s`、`1m`、`60s`） |
 | `eureka_instances[0].timeout` | `EUREKA_TIMEOUT` | 无 | `10s` | Eureka API 请求超时时间 |
