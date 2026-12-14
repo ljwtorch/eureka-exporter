@@ -25,10 +25,11 @@ func main() {
 		log.Fatalf("failed to load config: %v", err)
 	}
 
-	config.ApplyEnv(cfg)
-
-	if len(cfg.EurekaInstances) == 0 {
-		log.Fatalf("no eureka instances configured")
+	if err := config.ApplyEnv(cfg); err != nil {
+		log.Fatal(err)
+	}
+	if err := cfg.Validate(); err != nil {
+		log.Fatal(err)
 	}
 
 	log.Printf("Starting eureka-exporter with %d eureka instance(s)", len(cfg.EurekaInstances))
@@ -38,8 +39,8 @@ func main() {
 
 	for i := range cfg.EurekaInstances {
 		inst := &cfg.EurekaInstances[i]
-		log.Printf("Eureka instance [%s]: url=%s interval=%s timeout=%s",
-			inst.Name, inst.URL, inst.PollInterval, inst.Timeout)
+		log.Printf("Eureka instance [%s]: interval=%s timeout=%s",
+			inst.Name, inst.PollInterval, inst.Timeout)
 
 		client := eureka.NewClient(inst.URL, inst.Timeout)
 
@@ -72,9 +73,17 @@ func main() {
 		}(inst.Name, client, inst.PollInterval)
 	}
 
+	server := newServer(cfg.Server.ListenAddr, ec)
+	log.Printf("Listening on %s", server.Addr)
+	if err := server.ListenAndServe(); err != nil {
+		log.Fatalf("server error: %v", err)
+	}
+}
+
+func newServer(addr string, ec *collector.EurekaCollector) *http.Server {
 	mux := http.NewServeMux()
-	mux.Handle("/metrics", promhttp.Handler())
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("GET /metrics", promhttp.Handler())
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		type sourceStatus struct {
 			Healthy     bool   `json:"healthy"`
 			LastScrape  string `json:"last_scrape,omitempty"`
@@ -86,6 +95,7 @@ func main() {
 			Sources map[string]sourceStatus `json:"sources"`
 		}
 
+		w.Header().Set("Content-Type", "application/json")
 		report := ec.HealthReport()
 		resp := healthResponse{
 			Status:  "UP",
@@ -109,23 +119,18 @@ func main() {
 			resp.Sources[name] = status
 		}
 
-		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(resp); err != nil {
 			log.Printf("encode health response: %v", err)
 		}
 	})
 
-	server := &http.Server{
-		Addr:              cfg.Server.ListenAddr,
+	return &http.Server{
+		MaxHeaderBytes:    32 << 10,
+		Addr:              addr,
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
-	}
-
-	log.Printf("Listening on %s", cfg.Server.ListenAddr)
-	if err := server.ListenAndServe(); err != nil {
-		log.Fatalf("server error: %v", err)
 	}
 }

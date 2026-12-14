@@ -1,18 +1,16 @@
 package eureka
 
 import (
+	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
 	"time"
 )
 
-const (
-	maxApplicationsResponseBytes = 8 << 20
-	errorBodyPreviewBytes        = 512
-)
+const maxApplicationsResponseBytes = 8 << 20
 
 type Client struct {
 	baseURL    string
@@ -32,23 +30,24 @@ func (c *Client) FetchApplications() (*Applications, error) {
 	url := c.baseURL + "/apps"
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
+		return nil, errors.New("invalid Eureka request URL")
 	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("GET %s: %w", url, err)
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, context.DeadlineExceeded
+		}
+		return nil, errors.New("Eureka request failed")
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, errorBodyPreviewBytes))
-		return nil, fmt.Errorf("GET %s: unexpected status %d, body preview: %q", url, resp.StatusCode, sanitizePreview(body))
+		return nil, fmt.Errorf("unexpected Eureka status %d", resp.StatusCode)
 	}
-
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxApplicationsResponseBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("read body: %w", err)
+		return nil, errors.New("failed to read Eureka response")
 	}
 	if len(body) > maxApplicationsResponseBytes {
 		return nil, fmt.Errorf("read body: response exceeds %d bytes", maxApplicationsResponseBytes)
@@ -56,14 +55,8 @@ func (c *Client) FetchApplications() (*Applications, error) {
 
 	var apps Applications
 	if err := xml.Unmarshal(body, &apps); err != nil {
-		return nil, fmt.Errorf("unmarshal xml: %w", err)
+		return nil, errors.New("invalid Eureka XML response")
 	}
 
 	return &apps, nil
-}
-
-func sanitizePreview(body []byte) string {
-	preview := strings.ReplaceAll(string(body), "\n", " ")
-	preview = strings.ReplaceAll(preview, "\r", " ")
-	return strings.TrimSpace(preview)
 }

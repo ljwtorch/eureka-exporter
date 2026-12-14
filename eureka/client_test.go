@@ -22,7 +22,7 @@ func TestFetchApplicationsRejectsOversizedResponse(t *testing.T) {
 	}
 }
 
-func TestFetchApplicationsSanitizesErrorPreview(t *testing.T) {
+func TestFetchApplicationsOmitsErrorDetails(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "token=secret\nsecond line", http.StatusBadGateway)
 	}))
@@ -33,7 +33,7 @@ func TestFetchApplicationsSanitizesErrorPreview(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected error for bad gateway response")
 	}
-	if strings.Contains(err.Error(), "\n") {
-		t.Fatalf("expected sanitized error without newline, got %q", err.Error())
+	if err.Error() != "unexpected Eureka status 502" {
+		t.Fatalf("expected only the status code, got %q", err.Error())
 	}
 }

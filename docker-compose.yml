@@ -2,8 +2,15 @@ services:
   eureka-exporter:
     image: ghcr.io/ljwtorch/eureka-exporter:latest
     container_name: eureka-exporter
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 256m
     ports:
-      - "9080:9080"
+      - "${EXPORTER_BIND_IP:-127.0.0.1}:9080:9080"
     environment:
       - LISTEN_ADDR=:9080
     volumes:

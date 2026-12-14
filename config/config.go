@@ -3,7 +3,9 @@ package config
 import (
 	"flag"
 	"fmt"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -59,7 +61,7 @@ func Load(path string) (*Config, error) {
 	return cfg, nil
 }
 
-func ApplyEnv(cfg *Config) {
+func ApplyEnv(cfg *Config) error {
 	if v := os.Getenv("LISTEN_ADDR"); v != "" {
 		cfg.Server.ListenAddr = v
 	}
@@ -79,14 +81,40 @@ func ApplyEnv(cfg *Config) {
 		if interval != "" {
 			if d, err := time.ParseDuration(interval); err == nil {
 				inst.PollInterval = d
+			} else {
+				return fmt.Errorf("invalid EUREKA_POLL_INTERVAL duration")
 			}
 		}
 		if timeout != "" {
 			if d, err := time.ParseDuration(timeout); err == nil {
 				inst.Timeout = d
+			} else {
+				return fmt.Errorf("invalid EUREKA_TIMEOUT duration")
 			}
 		}
 	}
+	return nil
+}
+
+func (cfg *Config) Validate() error {
+	if len(cfg.EurekaInstances) == 0 {
+		return fmt.Errorf("no eureka instances configured")
+	}
+	names := make(map[string]bool)
+	for i, inst := range cfg.EurekaInstances {
+		if strings.TrimSpace(inst.Name) == "" || names[inst.Name] || strings.ContainsAny(inst.Name, "\r\n") {
+			return fmt.Errorf("eureka_instances[%d] requires a unique, nonempty single-line name", i)
+		}
+		names[inst.Name] = true
+		u, err := url.Parse(inst.URL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || strings.ContainsAny(inst.URL, "?#") {
+			return fmt.Errorf("eureka_instances[%d] requires an HTTP(S) base URL without query or fragment", i)
+		}
+		if inst.PollInterval <= 0 || inst.Timeout <= 0 {
+			return fmt.Errorf("eureka_instances[%d] requires positive poll_interval and timeout", i)
+		}
+	}
+	return nil
 }
 
 func ApplyFlags(cfg *Config) {

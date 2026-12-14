@@ -1,6 +1,13 @@
 # eureka-exporter
 
-Prometheus  exporter，用于监控 Eureka 注册中心。定时拉取 Eureka REST API，将服务实例状态暴露为 Prometheus 指标。
+[English](./README.md) | **简体中文**
+
+[![Go](https://img.shields.io/github/go-mod/go-version/ljwtorch/eureka-exporter?logo=go&logoColor=white)](./go.mod)
+[![Docker build](https://github.com/ljwtorch/eureka-exporter/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/ljwtorch/eureka-exporter/actions/workflows/build.yml)
+[![Prometheus](https://img.shields.io/badge/Prometheus-exporter-E6522C?logo=prometheus&logoColor=white)](https://prometheus.io/)
+[![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
+
+Prometheus exporter，用于监控 Eureka 注册中心。定时拉取 Eureka REST API，将服务实例状态暴露为 Prometheus 指标。
 
 ## 快速开始
 
@@ -58,7 +65,8 @@ EUREKA_URL=http://eureka.example.com:8761/eureka EUREKA_POLL_INTERVAL=15s ./eure
 docker build -t eureka-exporter .
 
 # 运行
-docker run -p 9080:9080 -v $(pwd)/config/config.example.yaml:/config.yaml eureka-exporter
+docker run --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+  -p 127.0.0.1:9080:9080 -v "$(pwd)/config/config.example.yaml:/config.yaml:ro" eureka-exporter
 
 # 或使用 docker-compose
 docker compose up
@@ -69,6 +77,14 @@ docker compose up
 ```yaml
 command: ["--config.file=/config.yaml"]
 ```
+
+### 部署与访问控制
+
+Compose 默认将端口发布到宿主机的 `127.0.0.1:9080`。同一 Compose 网络中的 Prometheus 可抓取 `eureka-exporter:9080`。跨主机抓取时，将 `EXPORTER_BIND_IP` 设为宿主机的内网 IPv4 地址，并只允许 Prometheus 访问该端口。接口未启用内置认证。直接运行二进制时仍默认监听 `:9080`，可用 `LISTEN_ADDR=127.0.0.1:9080` 限制为本机访问。
+
+容器以 UID/GID `65532:65532` 运行，挂载的配置文件需允许该用户读取。Compose 默认限制为 256 MiB 内存和 128 个进程或线程，可按实际采集规模调整。Compose 使用 GHCR 镜像，本地验证改动请使用上面的构建和运行命令。
+
+每个 Eureka 实例都需要唯一的非空名称、无查询参数和片段的 HTTP(S) 基础地址，以及大于零的轮询间隔和超时。配置无效时程序会停止启动。两个接口只接受 GET 和 HEAD。
 
 ## Prometheus 集成
 
@@ -86,3 +102,7 @@ scrape_configs:
 |---|---|
 | `GET /metrics` | Prometheus 指标 |
 | `GET /health` | 基于所有已配置 Eureka 源最近一次抓取结果的健康检查 |
+
+## 许可证
+
+本项目采用 [MIT 许可证](./LICENSE)。

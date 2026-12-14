@@ -1,6 +1,11 @@
 # eureka-exporter
 
-[中文文档](./README.zh.md)
+**English** | [简体中文](./README.zh.md)
+
+[![Go](https://img.shields.io/github/go-mod/go-version/ljwtorch/eureka-exporter?logo=go&logoColor=white)](./go.mod)
+[![Docker build](https://github.com/ljwtorch/eureka-exporter/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/ljwtorch/eureka-exporter/actions/workflows/build.yml)
+[![Prometheus](https://img.shields.io/badge/Prometheus-exporter-E6522C?logo=prometheus&logoColor=white)](https://prometheus.io/)
+[![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 
 Prometheus exporter for Eureka service registry. Periodically scrapes the Eureka REST API and exposes instance status metrics for Prometheus collection.
 
@@ -60,7 +65,8 @@ See [docs/metrics.md](./docs/metrics.md) for the complete metrics reference with
 docker build -t eureka-exporter .
 
 # Run
-docker run -p 9080:9080 -v $(pwd)/config/config.example.yaml:/config.yaml eureka-exporter
+docker run --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+  -p 127.0.0.1:9080:9080 -v "$(pwd)/config/config.example.yaml:/config.yaml:ro" eureka-exporter
 
 # Or with docker-compose
 docker compose up
@@ -71,6 +77,14 @@ The image defaults to `--config.file /config.yaml`. In `docker-compose.yml`, thi
 ```yaml
 command: ["--config.file=/config.yaml"]
 ```
+
+### Deployment and access
+
+Compose publishes port 9080 on the host at `127.0.0.1:9080`. Prometheus on the same Compose network can scrape `eureka-exporter:9080`. For remote scraping, set `EXPORTER_BIND_IP` to the host's private IPv4 address and restrict access to Prometheus. The endpoints have no built-in authentication. The standalone binary still listens on `:9080` by default. Use `LISTEN_ADDR=127.0.0.1:9080` for local access only.
+
+The container runs as UID/GID `65532:65532` and needs read access to the mounted configuration. Compose limits memory to 256 MiB and processes and threads to 128 in total. Adjust these limits for your registry size. Compose uses the GHCR image. Use the build and run commands above to test local changes.
+
+Each Eureka source requires a unique nonempty name, an HTTP(S) base URL without a query or fragment, and positive poll and timeout durations. Invalid values stop startup. Both endpoints accept GET and HEAD only.
 
 ## Prometheus Integration
 
@@ -88,3 +102,7 @@ scrape_configs:
 |---|---|
 | `GET /metrics` | Prometheus metrics |
 | `GET /health` | Health check based on the latest scrape status for all configured sources |
+
+## License
+
+This project is licensed under the [MIT License](./LICENSE).
