@@ -9,18 +9,36 @@
 
 Prometheus exporter for Eureka service registry. Periodically scrapes the Eureka REST API and exposes instance status metrics for Prometheus collection.
 
-## Quick Start
+## Quick Start with Docker
+
+[GitHub Actions](./.github/workflows/build.yml) publishes the image to GHCR after a successful build on `main`. You only need Docker. No checkout or Go installation is required.
+
+Run the following commands in an empty directory. First, replace the example URL with a Eureka address reachable from the container. Inside the container, `localhost` refers to the container itself.
 
 ```bash
-# Build
-go build -o eureka-exporter .
+cat > eureka-exporter.yaml <<'YAML'
+eureka_instances:
+  - name: default
+    url: "http://eureka.example.com:8761/eureka"
+    poll_interval: 30s
+    timeout: 10s
+YAML
 
-# Run with default config (config/config.yaml)
-./eureka-exporter
-
-# Or specify a custom config
-./eureka-exporter --config.file /path/to/config.yaml
+docker run -d --name eureka-exporter --pull=always \
+  --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+  -p 127.0.0.1:9080:9080 \
+  -v "$PWD/eureka-exporter.yaml:/config.yaml:ro" \
+  ghcr.io/ljwtorch/eureka-exporter:latest
 ```
+
+After the first successful scrape, look for `"status":"UP"` in the health response and Prometheus metrics at `/metrics`.
+
+```bash
+curl -fsS http://127.0.0.1:9080/health
+curl -fsS http://127.0.0.1:9080/metrics
+```
+
+Use `docker logs eureka-exporter` to view logs and `docker rm -f eureka-exporter` to stop and remove the container.
 
 ## Configuration
 
@@ -57,6 +75,19 @@ EUREKA_URL=http://eureka.example.com:8761/eureka EUREKA_POLL_INTERVAL=15s ./eure
 ## Exported Metrics
 
 See [docs/metrics.md](./docs/metrics.md) for the complete metrics reference with node-exporter style documentation.
+
+## Build from Source
+
+```bash
+# Build
+go build -o eureka-exporter .
+
+# Run with default config (config/config.yaml)
+./eureka-exporter
+
+# Or specify a custom config
+./eureka-exporter --config.file /path/to/config.yaml
+```
 
 ## Docker
 

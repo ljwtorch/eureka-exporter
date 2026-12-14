@@ -9,18 +9,36 @@
 
 Prometheus exporter，用于监控 Eureka 注册中心。定时拉取 Eureka REST API，将服务实例状态暴露为 Prometheus 指标。
 
-## 快速开始
+## 使用 Docker 快速启动
+
+[GitHub Actions](./.github/workflows/build.yml) 在 `main` 分支构建成功后将镜像发布到 GHCR。只需安装 Docker，无需克隆仓库或安装 Go。
+
+在空目录中运行以下命令，先将示例 URL 替换为容器能访问的 Eureka 地址。容器内的 `localhost` 指向容器自身。
 
 ```bash
-# 编译
-go build -o eureka-exporter .
+cat > eureka-exporter.yaml <<'YAML'
+eureka_instances:
+  - name: default
+    url: "http://eureka.example.com:8761/eureka"
+    poll_interval: 30s
+    timeout: 10s
+YAML
 
-# 使用默认配置文件运行 (config/config.yaml)
-./eureka-exporter
-
-# 指定自定义配置文件
-./eureka-exporter --config.file /path/to/config.yaml
+docker run -d --name eureka-exporter --pull=always \
+  --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+  -p 127.0.0.1:9080:9080 \
+  -v "$PWD/eureka-exporter.yaml:/config.yaml:ro" \
+  ghcr.io/ljwtorch/eureka-exporter:latest
 ```
+
+首次采集成功后，`/health` 应返回 `"status":"UP"`，`/metrics` 应输出 Prometheus 指标。
+
+```bash
+curl -fsS http://127.0.0.1:9080/health
+curl -fsS http://127.0.0.1:9080/metrics
+```
+
+查看日志可运行 `docker logs eureka-exporter`。如需停止并移除容器，运行 `docker rm -f eureka-exporter`。
 
 ## 配置说明
 
@@ -57,6 +75,19 @@ EUREKA_URL=http://eureka.example.com:8761/eureka EUREKA_POLL_INTERVAL=15s ./eure
 ## 导出的指标
 
 完整指标参考（node-exporter 风格）请查看 [docs/metrics.zh.md](./docs/metrics.zh.md)。
+
+## 从源码构建
+
+```bash
+# 编译
+go build -o eureka-exporter .
+
+# 使用默认配置文件运行 (config/config.yaml)
+./eureka-exporter
+
+# 指定自定义配置文件
+./eureka-exporter --config.file /path/to/config.yaml
+```
 
 ## Docker 部署
 
